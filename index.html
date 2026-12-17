@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KaçaBastım | 3D Baskı Maliyet Hesaplayıcı</title>
+  <meta name="description" content="3D baskının kaça mal olduğunu hesapla: filament, elektrik, amortisman, hata payı ve kâr. Ücretsiz, giriş yok. / Free 3D print cost calculator, no login.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://egemenonem.github.io/kacabastim/">
+  <meta property="og:site_name" content="KaçaBastım">
+  <meta property="og:title" content="KaçaBastım – 3D baskı maliyet hesaplayıcı / 3D print cost calculator">
+  <meta property="og:description" content="Baskın kaça mal oldu? Filament, elektrik, amortisman, hata payı, kâr. / What did your print cost? Free, no login.">
+  <meta property="og:image" content="https://egemenonem.github.io/kacabastim/docs/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://egemenonem.github.io/kacabastim/docs/og.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧮%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --surface: rgba(22, 28, 38, 0.72);
+      --surface2: rgba(30, 38, 52, 0.85);
+      --border: rgba(70, 90, 120, 0.45);
+      --border-bright: rgba(100, 150, 220, 0.35);
+      --text: #e8eef6;
+      --text-dim: #8b9bb4;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --accent-soft: rgba(56, 189, 248, 0.18);
+      --green: #34d399;
+      --radius: 16px;
+      --glow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px 40px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Arka plan: ince ızgara + ışık lekeleri */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(120, 160, 220, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120, 160, 220, 0.045) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 40%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 40%, transparent 100%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: -20%;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 40% 35% at 18% 12%, rgba(56, 189, 248, 0.13), transparent 70%),
+        radial-gradient(ellipse 38% 32% at 85% 8%, rgba(129, 140, 248, 0.12), transparent 70%),
+        radial-gradient(ellipse 45% 40% at 75% 90%, rgba(56, 189, 248, 0.08), transparent 70%),
+        radial-gradient(ellipse 35% 30% at 10% 85%, rgba(129, 140, 248, 0.09), transparent 70%);
+      filter: blur(10px);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .top-tools { display: flex; justify-content: flex-end; width: 100%; margin-bottom: 6px; }
+    .lang-btn {
+      font: inherit; font-size: 0.78rem; font-weight: 600; color: var(--text);
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 12px; cursor: pointer;
+    }
+    .lang-btn:hover { border-color: var(--accent); }
+    .lang-btn:focus-visible { outline: none; box-shadow: var(--glow); }
+    .result-unit.pre { margin-left: 0; margin-right: 4px; }
+    header {
+      margin-bottom: 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand svg {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.45));
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #e8f4ff 0%, #7dd3fc 45%, #818cf8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .slogan {
+      font-size: 0.85rem;
+      color: #a5b8d4;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      margin-top: 2px;
+    }
+
+    .subtitle {
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .subtitle span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .subtitle span.plain, .subtitle span:first-child { color: inherit; font-weight: inherit; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.05) inset,
+        0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .group {
+      margin-bottom: 16px;
+    }
+
+    .group:last-child { margin-bottom: 0; }
+
+    .group-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #9fb4d0;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .group-title .emoji {
+      font-size: 0.95rem;
+      line-height: 1;
+    }
+
+    .group-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.3), transparent);
+      margin-left: 4px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: var(--glow);
+      background: rgba(30, 44, 64, 0.95);
+    }
+
+    select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      font: inherit;
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    select:focus { border-color: var(--accent); box-shadow: var(--glow); }
+    select option { background: #161c26; color: var(--text); }
+
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Sonuç kartı */
+    .result-card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(24, 40, 68, 0.9), rgba(16, 22, 34, 0.92));
+      border: 1px solid rgba(72, 130, 210, 0.45);
+      border-radius: var(--radius);
+      padding: 26px 18px 22px;
+      margin-bottom: 14px;
+      text-align: center;
+      overflow: hidden;
+      box-shadow:
+        0 0 40px rgba(56, 189, 248, 0.12),
+        0 8px 30px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .result-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(56, 189, 248, 0.16), transparent 70%);
+      pointer-events: none;
+    }
+
+    .result-label {
+      position: relative;
+      font-size: 0.82rem;
+      color: #9db8dc;
+      margin-bottom: 8px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .result-value {
+      position: relative;
+      font-size: 2.3rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      word-break: break-word;
+      background: linear-gradient(135deg, #ffffff 0%, #bae6fd 50%, #818cf8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      transition: transform 0.3s ease;
+      display: inline-block;
+      will-change: transform;
+    }
+
+    .result-value.pulse {
+      animation: pulseResult 0.3s ease;
+    }
+
+    @keyframes pulseResult {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.045); }
+      100% { transform: scale(1); }
+    }
+
+    .result-unit {
+      font-size: 1rem;
+      font-weight: 700;
+      background: none;
+      -webkit-text-fill-color: #9db8dc;
+      color: #9db8dc;
+      margin-left: 4px;
+    }
+
+    .result-sub {
+      position: relative;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #7f9cc0;
+    }
+
+    /* Donut + breakdown */
+    .breakdown {
+      margin-bottom: 14px;
+    }
+
+    .breakdown-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .breakdown-layout {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .donut-wrap {
+      position: relative;
+      width: 128px;
+      height: 128px;
+      flex-shrink: 0;
+    }
+
+    .donut-wrap svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .donut-center .dc-label {
+      font-size: 0.62rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .donut-center .dc-value {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #e8f4ff;
+      line-height: 1.2;
+    }
+
+    .bars {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bar-row {
+      margin-bottom: 10px;
+    }
+
+    .bar-row:last-child { margin-bottom: 0; }
+
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+
+    .bar-name {
+      color: var(--text);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .bar-amount {
+      color: var(--text-dim);
+      font-weight: 600;
+      white-space: nowrap;
+      font-size: 0.72rem;
+    }
+
+    .bar-track {
+      height: 7px;
+      background: rgba(40, 52, 70, 0.8);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.3s ease;
+      min-width: 0;
+    }
+
+    .bar-fill.filament { background: #3b82f6; }
+    .bar-fill.electric { background: #f59e0b; }
+    .bar-fill.depreciation { background: #8b5cf6; }
+    .bar-fill.failure { background: #ef4444; }
+    .bar-fill.profit { background: #34d399; }
+
+    /* Kopyala butonu */
+    .copy-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border: none;
+      border-radius: 13px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 15px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease;
+      margin-bottom: 14px;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 6px 22px rgba(56, 130, 246, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .copy-btn:active {
+      transform: scale(0.97);
+      filter: brightness(0.95);
+    }
+
+    .copy-btn.copied {
+      background: linear-gradient(135deg, #10b981, #34d399);
+      box-shadow: 0 6px 22px rgba(52, 211, 153, 0.4);
+    }
+
+    .copy-btn.pop {
+      animation: btnPop 0.3s ease;
+    }
+
+    @keyframes btnPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(0.955); }
+      70% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+
+    /* Footer link kartı */
+    footer {
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    .kalip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(24, 34, 50, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 18px;
+      color: #a5c8f0;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: border-color 0.2s, background 0.2s, transform 0.12s;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .kalip-link:active {
+      transform: scale(0.97);
+      background: rgba(34, 48, 70, 0.85);
+      border-color: var(--border-bright);
+    }
+
+    .kalip-link .ice {
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+
+    @media (min-width: 480px) {
+      h1 { font-size: 1.65rem; }
+      .result-value { font-size: 2.6rem; }
+      .donut-wrap { width: 140px; height: 140px; }
+    }
+
+    @media (max-width: 380px) {
+      .breakdown-layout { flex-direction: column; }
+      .donut-wrap { width: 120px; height: 120px; }
+      .bars { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-tools"><button class="lang-btn" id="btnLang" type="button" title="Language / Dil" aria-label="Language / Dil">🌐 <span>English</span></button></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="logoGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#38bdf8"/>
+              <stop offset="0.55" stop-color="#22d3ee"/>
+              <stop offset="1" stop-color="#818cf8"/>
+            </linearGradient>
+            <linearGradient id="logoGrad2" x1="12" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#7dd3fc"/>
+              <stop offset="1" stop-color="#6366f1"/>
+            </linearGradient>
+          </defs>
+          <!-- 3D küp / nozul soyutlaması -->
+          <path d="M24 4L42 14V34L24 44L6 34V14L24 4Z" stroke="url(#logoGrad)" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M24 4V24M24 24L42 14M24 24L6 14" stroke="url(#logoGrad2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 24V44" stroke="url(#logoGrad)" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="24" cy="24" r="3" fill="url(#logoGrad)"/>
+        </svg>
+        <h1>KaçaBastım</h1>
+      </div>
+      <div class="slogan" data-i18n="slogan">Baskın kaça mal oldu?</div>
+      <div class="subtitle"><span data-i18n="free">Ücretsiz</span> · <span data-i18n="nologin">Giriş yok</span> · <span class="plain" data-i18n="noinstall">Kurulum yok</span></div>
+    </header>
+
+    <div class="card">
+      <!-- Grup 1: Malzeme -->
+      <div class="group">
+        <div class="group-title"><span class="emoji">🧵</span> <span data-i18n="g_material">Malzeme</span></div>
+        <div class="field">
+          <label for="currency" data-i18n="l_currency">Para birimi</label>
+          <select id="currency">
+            <option value="TL">TL (₺)</option>
+            <option value="$">$ (USD)</option>
+            <option value="€">€ (EUR)</option>
+            <option value="£">£ (GBP)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gram" data-i18n="l_gram">Filament ağırlığı (g)</label>
+          <input type="number" id="gram" inputmode="decimal" step="any" value="50" min="0">
+        </div>
+        <div class="field">
+          <label for="priceKg" data-i18n="l_priceKg">Filament fiyatı (TL / kg)</label>
+          <input type="number" id="priceKg" inputmode="decimal" step="any" value="800" min="0">
+        </div>
+      </div>
+
+      <!-- Grup 2: Süre ve enerji -->
+      <div class="group">
+        <div class="group-title"><span class="emoji">⚡</span> <span data-i18n="g_time">Süre ve enerji</span></div>
+        <div class="row2">
+          <div class="field">
+            <label for="hours" data-i18n="l_hours">Süre (saat)</label>
+            <input type="number" id="hours" inputmode="decimal" step="any" value="2" min="0">
+          </div>
+          <div class="field">
+            <label for="minutes" data-i18n="l_minutes">Süre (dakika)</label>
+            <input type="number" id="minutes" inputmode="decimal" step="any" value="30" min="0">
+          </div>
+        </div>
+        <div class="field">
+          <label for="watt" data-i18n="l_watt">Yazıcı gücü (W)</label>
+          <input type="number" id="watt" inputmode="decimal" step="any" value="150" min="0">
+        </div>
+        <div class="field">
+          <label for="kwh" data-i18n="l_kwh">Elektrik fiyatı (TL / kWh)</label>
+          <input type="number" id="kwh" inputmode="decimal" step="any" value="3" min="0">
+        </div>
+      </div>
+
+      <!-- Grup 3: Fiyatlandırma -->
+      <div class="group">
+        <div class="group-title"><span class="emoji">💰</span> <span data-i18n="g_pricing">Fiyatlandırma</span></div>
+        <div class="field">
+          <label for="failure" data-i18n="l_failure">Hatalı baskı payı (%)</label>
+          <input type="number" id="failure" inputmode="decimal" step="any" value="5" min="0">
+        </div>
+        <div class="field">
+          <label for="depreciation" data-i18n="l_depreciation">Makine amortismanı (TL / saat)</label>
+          <input type="number" id="depreciation" inputmode="decimal" step="any" value="2" min="0">
+        </div>
+        <div class="field">
+          <label for="profit" data-i18n="l_profit">Kâr marjı (%)</label>
+          <input type="number" id="profit" inputmode="decimal" step="any" value="30" min="0">
+        </div>
+        <div class="field">
+          <label for="qty" data-i18n="l_qty">Adet</label>
+          <input type="number" id="qty" inputmode="numeric" step="1" value="1" min="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-label" id="resultLabel" data-i18n="r_price">Önerilen satış fiyatı</div>
+      <div class="result-value" id="totalPrice">0,00<span class="result-unit">TL</span></div>
+      <div class="result-sub" id="unitInfo"></div>
+    </div>
+
+    <div class="card breakdown">
+      <div class="breakdown-title" data-i18n="b_title">Maliyet dağılımı</div>
+      <div class="breakdown-layout">
+        <div class="donut-wrap">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(40,52,70,0.9)" stroke-width="14"/>
+            <circle id="donutFilament" cx="60" cy="60" r="48" fill="none" stroke="#3b82f6" stroke-width="14" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"/>
+            <circle id="donutElectric" cx="60" cy="60" r="48" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"/>
+            <circle id="donutDepreciation" cx="60" cy="60" r="48" fill="none" stroke="#8b5cf6" stroke-width="14" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"/>
+            <circle id="donutFailure" cx="60" cy="60" r="48" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"/>
+            <circle id="donutProfit" cx="60" cy="60" r="48" fill="none" stroke="#34d399" stroke-width="14" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"/>
+          </svg>
+          <div class="donut-center">
+            <span class="dc-label" data-i18n="b_total">Toplam</span>
+            <span class="dc-value" id="donutTotal">0 TL</span>
+          </div>
+        </div>
+        <div class="bars">
+          <div class="bar-row">
+            <div class="bar-top">
+              <span class="bar-name" data-i18n="b_filament">Filament</span>
+              <span class="bar-amount" id="filamentAmt">0,00 TL</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill filament" id="filamentBar" style="width:0%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-top">
+              <span class="bar-name" data-i18n="b_electric">Elektrik</span>
+              <span class="bar-amount" id="electricAmt">0,00 TL</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill electric" id="electricBar" style="width:0%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-top">
+              <span class="bar-name" data-i18n="b_depr">Amortisman</span>
+              <span class="bar-amount" id="depreciationAmt">0,00 TL</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill depreciation" id="depreciationBar" style="width:0%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-top">
+              <span class="bar-name" data-i18n="b_failure">Hata payı</span>
+              <span class="bar-amount" id="failureAmt">0,00 TL</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill failure" id="failureBar" style="width:0%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-top">
+              <span class="bar-name" data-i18n="b_profit">Kâr</span>
+              <span class="bar-amount" id="profitAmt">0,00 TL</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill profit" id="profitBar" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="copy-btn" id="copyBtn" data-i18n="copy">Sonucu kopyala</button>
+
+    <footer>
+      <a class="kalip-link" href="https://egemenonem.github.io/kalip3d" target="_blank" rel="noopener">
+        <span class="ice">🧊</span> <span data-i18n="footer">Tarayıcıda 3B modelleme: Kalıp3D</span>
+      </a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var ids = [
+        'gram', 'priceKg', 'hours', 'minutes', 'watt', 'kwh',
+        'failure', 'depreciation', 'profit', 'qty'
+      ];
+
+      // Varsayılanlar dile göre (TL ve USD ölçekleri farklı)
+      var DEFAULTS = {
+        tr: { gram: 50, priceKg: 800, hours: 2, minutes: 30, watt: 150, kwh: 3,    failure: 5, depreciation: 2,   profit: 30, qty: 1, currency: 'TL' },
+        en: { gram: 50, priceKg: 20,  hours: 2, minutes: 30, watt: 150, kwh: 0.15, failure: 5, depreciation: 0.1, profit: 30, qty: 1, currency: '$' }
+      };
+
+      var I18N = {
+        tr: {
+          title: 'KaçaBastım | 3D Baskı Maliyet Hesaplayıcı',
+          slogan: 'Baskın kaça mal oldu?', free: 'Ücretsiz', nologin: 'Giriş yok', noinstall: 'Kurulum yok',
+          g_material: 'Malzeme', g_time: 'Süre ve enerji', g_pricing: 'Fiyatlandırma',
+          l_currency: 'Para birimi', l_gram: 'Filament ağırlığı (g)', l_priceKg: 'Filament fiyatı ({c} / kg)',
+          l_hours: 'Süre (saat)', l_minutes: 'Süre (dakika)', l_watt: 'Yazıcı gücü (W)',
+          l_kwh: 'Elektrik fiyatı ({c} / kWh)', l_failure: 'Hatalı baskı payı (%)',
+          l_depreciation: 'Makine amortismanı ({c} / saat)', l_profit: 'Kâr marjı (%)', l_qty: 'Adet',
+          r_price: 'Önerilen satış fiyatı', b_title: 'Maliyet dağılımı', b_total: 'Toplam',
+          b_filament: 'Filament', b_electric: 'Elektrik', b_depr: 'Amortisman', b_failure: 'Hata payı', b_profit: 'Kâr',
+          copy: 'Sonucu kopyala', copied: 'Kopyalandı ✓', footer: 'Tarayıcıda 3B modelleme: Kalıp3D',
+          unit_info: 'Birim fiyat: {u} × {q} adet',
+          c_head: '3D Baskı Maliyet Hesabı', c_total: 'Toplam satış fiyatı: ', c_suggest: 'Önerilen satış fiyatı: ',
+          c_breakdown: 'Maliyet dağılımı (birim):', c_prod: 'Üretim maliyeti (birim): ', c_time: 'Baskı süresi: ',
+          c_hours: ' saat', c_qty: 'Adet: ', c_none: 'Sonuç hesaplanamadı.'
+        },
+        en: {
+          title: 'KaçaBastım | 3D Print Cost Calculator',
+          slogan: 'What did your print cost?', free: 'Free', nologin: 'No login', noinstall: 'No install',
+          g_material: 'Material', g_time: 'Time & energy', g_pricing: 'Pricing',
+          l_currency: 'Currency', l_gram: 'Filament weight (g)', l_priceKg: 'Filament price ({c} / kg)',
+          l_hours: 'Time (hours)', l_minutes: 'Time (minutes)', l_watt: 'Printer power (W)',
+          l_kwh: 'Electricity price ({c} / kWh)', l_failure: 'Failed print allowance (%)',
+          l_depreciation: 'Machine depreciation ({c} / hour)', l_profit: 'Profit margin (%)', l_qty: 'Quantity',
+          r_price: 'Suggested selling price', b_title: 'Cost breakdown', b_total: 'Total',
+          b_filament: 'Filament', b_electric: 'Electricity', b_depr: 'Depreciation', b_failure: 'Failure allowance', b_profit: 'Profit',
+          copy: 'Copy result', copied: 'Copied ✓', footer: '3D modeling in your browser: Kalıp3D',
+          unit_info: 'Unit price: {u} × {q} pcs',
+          c_head: '3D Print Cost Calculation', c_total: 'Total selling price: ', c_suggest: 'Suggested selling price: ',
+          c_breakdown: 'Cost breakdown (per unit):', c_prod: 'Production cost (per unit): ', c_time: 'Print time: ',
+          c_hours: ' hours', c_qty: 'Quantity: ', c_none: 'Could not calculate a result.'
+        }
+      };
+
+      var lang = 'tr';
+      try {
+        var sv = localStorage.getItem('sb_lang'); // Kalıp3D ile ortak dil tercihi
+        if (sv === 'en' || sv === 'tr') lang = sv;
+        else if (!/^tr/i.test(navigator.language || 'tr')) lang = 'en';
+      } catch (e) {
+        if (!/^tr/i.test(navigator.language || 'tr')) lang = 'en';
+      }
+
+      function T(key) { return I18N[lang][key]; }
+
+      var inputs = {};
+      ids.forEach(function (id) { inputs[id] = document.getElementById(id); });
+      var currencyEl = document.getElementById('currency');
+
+      var dirty = false; // kullanıcı bir değer girdi mi? (girdiyse dil değişince değerlere dokunma)
+
+      function setValues(obj) {
+        ids.forEach(function (id) { inputs[id].value = obj[id]; });
+        currencyEl.value = obj.currency;
+      }
+
+      // localStorage'dan yükle
+      var hadSaved = false;
+      try {
+        var saved = localStorage.getItem('baskiMaliyetVerileri');
+        if (saved) {
+          var data = JSON.parse(saved);
+          hadSaved = true;
+          dirty = true;
+          setValues(DEFAULTS.tr);
+          ids.forEach(function (id) {
+            if (data[id] !== undefined && data[id] !== null && data[id] !== '') inputs[id].value = data[id];
+          });
+          currencyEl.value = (data.currency === '$' || data.currency === '€' || data.currency === '£' || data.currency === 'TL') ? data.currency : 'TL';
+        }
+      } catch (e) { /* yoksay */ }
+      if (!hadSaved) setValues(DEFAULTS[lang]);
+
+      function cur() { return currencyEl.value || 'TL'; }
+      function isPrefix() { return lang === 'en' && cur() !== 'TL'; }
+
+      function num(id) {
+        var v = parseFloat(inputs[id].value);
+        if (!isFinite(v) || v < 0) return 0;
+        return v;
+      }
+
+      function qtyValue() {
+        var v = parseInt(inputs.qty.value, 10);
+        if (!isFinite(v) || v < 1) return 1;
+        return v;
+      }
+
+      function fmtNum(v) {
+        if (!isFinite(v)) v = 0;
+        var neg = v < 0;
+        var parts = Math.abs(v).toFixed(2).split('.');
+        var thou = lang === 'tr' ? '.' : ',';
+        var dec = lang === 'tr' ? ',' : '.';
+        return (neg ? '-' : '') + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thou) + dec + parts[1];
+      }
+
+      function fmtMoney(v) {
+        return isPrefix() ? cur() + fmtNum(v) : fmtNum(v) + ' ' + cur();
+      }
+
+      function fmtPct(p) {
+        var s = p.toFixed(1);
+        return lang === 'tr' ? '%' + s.replace('.', ',') : s + '%';
+      }
+
+      var totalPriceEl = document.getElementById('totalPrice');
+      var unitInfoEl = document.getElementById('unitInfo');
+      var copyBtn = document.getElementById('copyBtn');
+      var lastResultText = '';
+
+      var barEls = {
+        filament: document.getElementById('filamentBar'),
+        electric: document.getElementById('electricBar'),
+        depreciation: document.getElementById('depreciationBar'),
+        failure: document.getElementById('failureBar'),
+        profit: document.getElementById('profitBar')
+      };
+      var amtEls = {
+        filament: document.getElementById('filamentAmt'),
+        electric: document.getElementById('electricAmt'),
+        depreciation: document.getElementById('depreciationAmt'),
+        failure: document.getElementById('failureAmt'),
+        profit: document.getElementById('profitAmt')
+      };
+
+      var donutEls = {
+        filament: document.getElementById('donutFilament'),
+        electric: document.getElementById('donutElectric'),
+        depreciation: document.getElementById('donutDepreciation'),
+        failure: document.getElementById('donutFailure'),
+        profit: document.getElementById('donutProfit')
+      };
+      var donutTotalEl = document.getElementById('donutTotal');
+      var CIRC = 2 * Math.PI * 48; // 301.59
+
+      var reducedMotion = false;
+      try {
+        reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (e) { /* yoksay */ }
+
+      var animFrame = null;
+      var currentDisplayValue = 0;
+
+      function renderPrice(val) {
+        var unit = cur();
+        totalPriceEl.innerHTML = isPrefix()
+          ? '<span class="result-unit pre">' + unit + '</span>' + fmtNum(val)
+          : fmtNum(val) + '<span class="result-unit">' + unit + '</span>';
+      }
+
+      function animatePrice(target) {
+        if (reducedMotion) {
+          renderPrice(target);
+          currentDisplayValue = target;
+          return;
+        }
+        if (animFrame) cancelAnimationFrame(animFrame);
+        var start = currentDisplayValue;
+        var end = target;
+        var duration = 300;
+        var t0 = null;
+
+        totalPriceEl.classList.remove('pulse');
+        void totalPriceEl.offsetWidth;
+        totalPriceEl.classList.add('pulse');
+
+        function step(ts) {
+          if (!t0) t0 = ts;
+          var p = Math.min((ts - t0) / duration, 1);
+          var eased = 1 - Math.pow(1 - p, 3);
+          var val = start + (end - start) * eased;
+          renderPrice(val);
+          currentDisplayValue = val;
+          if (p < 1) {
+            animFrame = requestAnimationFrame(step);
+          } else {
+            currentDisplayValue = end;
+            animFrame = null;
+          }
+        }
+        animFrame = requestAnimationFrame(step);
+      }
+
+      function updateDonut(pcts, totalPrice) {
+        var order = ['filament', 'electric', 'depreciation', 'failure', 'profit'];
+        var offset = 0;
+        order.forEach(function (k) {
+          var len = Math.max(0, Math.min(100, pcts[k])) / 100 * CIRC;
+          donutEls[k].setAttribute('stroke-dasharray', len.toFixed(2) + ' ' + (CIRC - len).toFixed(2));
+          donutEls[k].setAttribute('stroke-dashoffset', (-offset).toFixed(2));
+          offset += len;
+        });
+        donutTotalEl.textContent = fmtNum(totalPrice);
+      }
+
+      function hesapla() {
+        var gram = num('gram');
+        var priceKg = num('priceKg');
+        var hours = num('hours');
+        var minutes = num('minutes');
+        var watt = num('watt');
+        var kwh = num('kwh');
+        var failure = num('failure');
+        var depreciation = num('depreciation');
+        var profit = num('profit');
+        var qty = qtyValue();
+
+        var totalHours = hours + minutes / 60;
+
+        var filamentCost = (gram / 1000) * priceKg;
+        var electricCost = (watt / 1000) * totalHours * kwh;
+        var depreciationCost = totalHours * depreciation;
+
+        var subtotal = filamentCost + electricCost + depreciationCost;
+        var failureCost = subtotal * (failure / 100);
+        var productionCost = subtotal + failureCost;
+        var profitAmount = productionCost * (profit / 100);
+        var unitPrice = productionCost + profitAmount;
+        var totalPrice = unitPrice * qty;
+
+        if (qty > 1) {
+          animatePrice(totalPrice);
+          unitInfoEl.textContent = T('unit_info').replace('{u}', fmtMoney(unitPrice)).replace('{q}', qty);
+        } else {
+          animatePrice(unitPrice);
+          unitInfoEl.textContent = '';
+        }
+
+        var base = unitPrice > 0 ? unitPrice : 1;
+        var costs = { filament: filamentCost, electric: electricCost, depreciation: depreciationCost, failure: failureCost, profit: profitAmount };
+        var pcts = {};
+        Object.keys(costs).forEach(function (k) {
+          pcts[k] = (costs[k] / base) * 100;
+          barEls[k].style.width = Math.min(pcts[k], 100) + '%';
+          amtEls[k].textContent = fmtMoney(costs[k]) + ' (' + fmtPct(pcts[k]) + ')';
+        });
+
+        updateDonut(pcts, unitPrice);
+
+        var lines = [];
+        lines.push(T('c_head'));
+        lines.push('------------------------');
+        if (qty > 1) {
+          lines.push(T('c_total') + fmtMoney(totalPrice));
+          lines.push(T('unit_info').replace('{u}', fmtMoney(unitPrice)).replace('{q}', qty));
+        } else {
+          lines.push(T('c_suggest') + fmtMoney(unitPrice));
+        }
+        lines.push('');
+        lines.push(T('c_breakdown'));
+        lines.push('- ' + T('b_filament') + ': ' + fmtMoney(filamentCost) + ' (' + fmtPct(pcts.filament) + ')');
+        lines.push('- ' + T('b_electric') + ': ' + fmtMoney(electricCost) + ' (' + fmtPct(pcts.electric) + ')');
+        lines.push('- ' + T('b_depr') + ': ' + fmtMoney(depreciationCost) + ' (' + fmtPct(pcts.depreciation) + ')');
+        lines.push('- ' + T('b_failure') + ': ' + fmtMoney(failureCost) + ' (' + fmtPct(pcts.failure) + ')');
+        lines.push('- ' + T('b_profit') + ': ' + fmtMoney(profitAmount) + ' (' + fmtPct(pcts.profit) + ')');
+        lines.push('');
+        lines.push(T('c_prod') + fmtMoney(productionCost));
+        var th = totalHours.toFixed(2);
+        lines.push(T('c_time') + (lang === 'tr' ? th.replace('.', ',') : th) + T('c_hours'));
+        lines.push(T('c_qty') + qty);
+
+        lastResultText = lines.join('\n');
+      }
+
+      function kaydet() {
+        try {
+          var data = {};
+          ids.forEach(function (id) { data[id] = inputs[id].value; });
+          data.currency = cur();
+          localStorage.setItem('baskiMaliyetVerileri', JSON.stringify(data));
+        } catch (e) { /* yoksay */ }
+      }
+
+      // ---- Dil ----
+      function applyTexts() {
+        document.documentElement.lang = lang;
+        document.title = T('title');
+        var c = cur();
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i++) {
+          var key = nodes[i].getAttribute('data-i18n');
+          var txt = I18N[lang][key];
+          if (txt !== undefined) nodes[i].textContent = txt.replace('{c}', c);
+        }
+        var sp = document.querySelector('#btnLang span');
+        if (sp) sp.textContent = lang === 'tr' ? 'English' : 'Türkçe';
+      }
+
+      function setLang(l) {
+        lang = l;
+        try { localStorage.setItem('sb_lang', l); } catch (e) { /* yoksay */ }
+        if (!dirty) setValues(DEFAULTS[lang]); // henüz değer girilmediyse ölçeği dile uydur
+        applyTexts();
+        hesapla();
+      }
+
+      function onInput() {
+        dirty = true;
+        applyTexts(); // para birimi etiketlerde görünür
+        hesapla();
+        kaydet();
+      }
+
+      ids.forEach(function (id) {
+        inputs[id].addEventListener('input', onInput);
+        inputs[id].addEventListener('change', onInput);
+      });
+      currencyEl.addEventListener('change', onInput);
+      document.getElementById('btnLang').addEventListener('click', function () {
+        setLang(lang === 'tr' ? 'en' : 'tr');
+      });
+
+      copyBtn.addEventListener('click', function () {
+        var text = lastResultText || T('c_none');
+        copyBtn.classList.remove('pop');
+        void copyBtn.offsetWidth;
+        copyBtn.classList.add('pop');
+
+        function showCopied() {
+          copyBtn.textContent = T('copied');
+          copyBtn.classList.add('copied');
+          setTimeout(function () {
+            copyBtn.textContent = T('copy');
+            copyBtn.classList.remove('copied');
+          }, 1800);
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(showCopied).catch(function () {
+            fallbackCopy(text);
+            showCopied();
+          });
+        } else {
+          fallbackCopy(text);
+          showCopied();
+        }
+      });
+
+      function fallbackCopy(text) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) { /* yoksay */ }
+      }
+
+      applyTexts();
+      hesapla();
+    })();
+  </script>
+</body>
+</html>
